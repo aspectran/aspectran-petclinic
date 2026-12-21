@@ -16,11 +16,12 @@
 package app.petclinic.vet;
 
 import app.petclinic.common.db.PetclinicEntityQuery;
-import app.petclinic.common.pagination.PageInfo;
 import com.aspectran.core.component.bean.annotation.Autowired;
 import com.aspectran.core.component.bean.annotation.Component;
 import com.aspectran.jpa.querydsl.EntityQuery;
-import com.querydsl.core.Fetchable;
+import com.aspectran.jpa.querydsl.support.QuerydslPagingSupport;
+import com.aspectran.jpa.repository.PageQuery;
+import com.querydsl.jpa.JPQLQuery;
 import org.jspecify.annotations.NonNull;
 
 import java.util.List;
@@ -58,22 +59,22 @@ public class VetDao {
                 .fetch();
     }
 
-    public List<Vet> findAll(@NonNull PageInfo pageInfo) {
-        return findAll(pageInfo, null);
+    public List<Vet> findAll(@NonNull PageQuery pageQuery) {
+        return findAll(pageQuery, null);
     }
 
-    public List<Vet> findAll(@NonNull PageInfo pageInfo, Integer specialtyId) {
+    public List<Vet> findAll(@NonNull PageQuery pageQuery, Integer specialtyId) {
         QVet vet = QVet.vet;
         QSpecialty specialty = QSpecialty.specialty;
 
-        var query = entityQuery
+        JPQLQuery<Vet> contentQuery = entityQuery
                 .selectDistinct(vet)
                 .from(vet);
 
-        Fetchable<Long> countQuery;
+        JPQLQuery<Long> countQuery;
 
         if (specialtyId != null) {
-            query.innerJoin(vet.specialties, specialty)
+            contentQuery.innerJoin(vet.specialties, specialty)
                     .where(specialty.id.eq(specialtyId));
 
             countQuery = entityQuery
@@ -87,14 +88,9 @@ public class VetDao {
                     .from(vet);
         }
 
-        List<Vet> listVets = query
-                .orderBy(vet.id.desc())
-                .offset(pageInfo.getOffset())
-                .limit(pageInfo.getSize())
-                .fetch();
+        contentQuery.orderBy(vet.id.desc());
 
-        pageInfo.setTotalElements(listVets.size(), countQuery::fetchOne);
-        return listVets;
+        return QuerydslPagingSupport.fetch(contentQuery, countQuery, pageQuery);
     }
 
     public void save(@NonNull Vet vet) {
